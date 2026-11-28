@@ -1,37 +1,44 @@
-const registerForm = document.getElementById("registerForm");
+document.addEventListener("DOMContentLoaded", () => {
+    const form = document.getElementById("registerForm");
+    const submit = form.querySelector('button[type="submit"]');
+    const loginLink = document.querySelector(".login-link a");
+    const { authURL, normalizeEmail, register, showMessage } = window.HospitalCare;
+    loginLink.href = authURL("login.html");
 
-registerForm.addEventListener("submit", function (event) {
+    form.addEventListener("submit", async event => {
+        event.preventDefault();
+        if (submit.disabled) return;
 
-    event.preventDefault();
+        const fields = new FormData(form);
+        const fullName = fields.get("fullname").trim();
+        const email = normalizeEmail(fields.get("email"));
+        const phone = fields.get("phone").trim();
+        const password = fields.get("password");
 
-    const fullName = document.getElementById("fullname").value;
-    const email = document.getElementById("registerEmail").value;
-    const phone = document.getElementById("phone").value;
-    const password = document.getElementById("registerPassword").value;
-    const confirmPassword = document.getElementById("confirmPassword").value;
+        if (!fullName || !phone) {
+            showMessage(form, "Enter your full name and phone number.");
+            return;
+        }
+        if (password !== fields.get("confirmPassword")) {
+            showMessage(form, "The passwords do not match.");
+            return;
+        }
 
-    if (password !== confirmPassword) {
-        alert("Password does not match!");
-        return;
-    }
+        submit.disabled = true;
+        showMessage(form, "");
+        try {
+            if (!await register({ fullName, email, phone, password })) {
+                showMessage(form, "An account already exists for this email address.");
+                return;
+            }
 
-    // Create User Object
-    const user = {
-        fullName: fullName,
-        email: email,
-        phone: phone,
-        password: password
-    };
-
-    // Save to Local Storage
-    localStorage.setItem("user", JSON.stringify(user));
-
-    alert("Registration Successful!");
-
-    // Clear Form
-    registerForm.reset();
-
-    // Go to Login Page
-    window.location.href = "login.html";
-
-});
+            const url = authURL("login.html");
+            url.searchParams.set("registered", "1");
+            location.assign(url);
+        } catch {
+            showMessage(form, "The account could not be saved. Check browser storage and try again.");
+        } finally {
+            submit.disabled = false;
+        }
+    });
+}, { once: true });
